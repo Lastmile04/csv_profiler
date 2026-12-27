@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from csv_profiler.data_classes import ParsedCsv
-from csv_profiler.logic import load_csv
+from csv_profiler.core.load_csv import load_csv
+from csv_profiler.models.data_classes import ParsedCsv
 
 
 # tests what happens if you pass no csv file

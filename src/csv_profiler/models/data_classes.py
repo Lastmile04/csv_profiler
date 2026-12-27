@@ -8,10 +8,11 @@ class ParsedCsv:
 
 
 @dataclass(frozen=True)
-class ProfiledData:
+class DatasetStat:
     columns: int
     rows: int
     missing: str
+    malformed_row_count: int
 
 
 @dataclass(frozen=True)
