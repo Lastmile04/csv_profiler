@@ -8,7 +8,7 @@ from csv_profiler.models.data_classes import CsvLoadResult, ParsedCsv
 
 def load_csv(path: Path | str, delimiter: str | None = None) -> CsvLoadResult:
     file_path = Path(path)
-    assert_errors(file_path)
+    check_errors(file_path)
 
     with file_path.open("r", encoding="utf-8", newline="") as f:
         resolved_delimiter = delimiter if delimiter is not None else detect_delimiter(f)
@@ -32,7 +32,7 @@ def load_csv(path: Path | str, delimiter: str | None = None) -> CsvLoadResult:
     )
 
 
-def assert_errors(file_path: Path) -> None:
+def check_errors(file_path: Path) -> None:
     if not file_path.exists():
         raise FileNotFoundError(f"Path does not exist: {file_path}")
 
