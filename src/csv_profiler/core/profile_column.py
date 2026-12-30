@@ -8,30 +8,19 @@ MISSING_VALUES = {"", "na", "n/a", "null", "none", "nan"}
 BOOL_VALUES = {"true", "false", "yes", "no", "y", "n"}
 ID_TOKEN_RE = re.compile(r"(^|[_-])(id|uuid|guid|key|code|sku|rowid)($|[_-])")
 
-
-def infer_column_type(values: list[str]) -> DataType:
-    if not values:
-        return DataType.IGNORE
-
-    seen_types = {_classify_value(val) for val in values}
-    if len(seen_types) == 1:
-        return seen_types.pop()
-
-    return DataType.CATEGORICAL
-
-
-def is_missing(cell: object) -> bool:
-    if cell is None:
-        return True
-    return str(cell).strip().lower() in MISSING_VALUES
-
-
-def is_id_like_name(name: str) -> bool:
-    normalized = name.strip().lower()
-    return normalized == "id" or bool(ID_TOKEN_RE.search(normalized))
+NUMBER_TO_TYPE: dict[int, DataType] = {
+    1: DataType.NUMERIC,
+    2: DataType.BOOLEAN,
+    3: DataType.DATE,
+    4: DataType.CATEGORICAL,
+    5: DataType.IGNORE,
+}
 
 
 def _classify_value(val: str) -> DataType:
+    if not val.strip():
+        return DataType.CATEGORICAL
+
     lowered = val.lower()
 
     if lowered in BOOL_VALUES:
@@ -53,6 +42,57 @@ def _classify_value(val: str) -> DataType:
     return DataType.CATEGORICAL
 
 
+def infer_column_type(values: list[str]) -> DataType:
+    non_empty = [v for v in values if v]
+    if not non_empty:
+        return DataType.CATEGORICAL
+
+    seen = {_classify_value(v) for v in non_empty}
+    if len(seen) == 1:
+        return next(iter(seen))
+    return DataType.MIXED
+
+
+def is_missing(cell: object) -> bool:
+    if cell is None:
+        return True
+    return str(cell).strip().lower() in MISSING_VALUES
+
+
+def is_id_like_name(name: str) -> bool:
+    normalized = name.strip().lower()
+    return normalized == "id" or bool(ID_TOKEN_RE.search(normalized))
+
+
+def coerce_numeric(values: list[str]) -> tuple[list[float], int]:
+    valid: list[float] = []
+    invalid = 0
+
+    for val in values:
+        text = val.strip()
+        if not text or "_" in text:
+            invalid += 1
+            continue
+        try:
+            num = float(text)
+        except ValueError:
+            invalid += 1
+            continue
+        if not math.isfinite(num):
+            invalid += 1
+            continue
+        valid.append(num)
+
+    return valid, invalid
+
+
+def is_possible_id(name: str, values: list[str]) -> bool:
+    if not values:
+        return False
+    unique_ratio = len(set(values)) / len(values)
+    return unique_ratio == 1.0 and is_id_like_name(name)
+
+
 def get_column_stat(parsed_csv: ParsedCsv) -> list[ColumnProfile]:
     headers = parsed_csv.headers
     records = parsed_csv.records
@@ -62,32 +102,63 @@ def get_column_stat(parsed_csv: ParsedCsv) -> list[ColumnProfile]:
     for col_idx, name in enumerate(headers):
         missing_count = 0
         values: list[str] = []
+        non_null_count = 0
 
         for record in records:
             raw = record[col_idx] if col_idx < len(record) else ""
             if is_missing(raw):
                 missing_count += 1
                 continue
-
             values.append(str(raw).strip())
+            non_null_count += 1
 
         inferred = infer_column_type(values)
         missing_pct = (missing_count / row_count * 100) if row_count else 0.0
-        possible_id = (
-            inferred == DataType.NUMERIC
-            and len(values) > 0
-            and len(set(values)) == len(values)
-            and is_id_like_name(name)
-        )
 
         results.append(
             ColumnProfile(
                 name=name,
                 inferred_type=inferred,
                 missing=f"{missing_count}({missing_pct:.2f}%)",
-                possible_id=possible_id,
-                null_non_count=0,
+                possible_id=is_possible_id(name, values),
+                non_null_count=non_null_count,
             )
         )
 
     return results
+
+
+def get_user_type_options() -> None:
+    print(
+        "Type the column name or 1-based number and the type id to override:\n"
+        "1 -> numeric, 2 -> boolean, 3 -> date, 4 -> categorical, 5 -> ignore"
+    )
+
+
+def user_type_selection(
+    column_profile_list: list[ColumnProfile],
+    column_id: str | int,
+    type_id: int,
+) -> ColumnProfile:
+    if type_id not in NUMBER_TO_TYPE:
+        valid = ", ".join(f"{k}={v.value}" for k, v in NUMBER_TO_TYPE.items())
+        raise ValueError(f"Invalid type_id {type_id!r}. Expected one of: {valid}")
+
+    if isinstance(column_id, str):
+        profile = next(
+            (cp for cp in column_profile_list if cp.name == column_id),
+            None,
+        )
+        if profile is None:
+            raise ValueError(f"Column {column_id!r} not found")
+    elif isinstance(column_id, int) and not isinstance(column_id, bool):
+        if column_id < 1 or column_id > len(column_profile_list):
+            raise IndexError(
+                f"Column index {column_id} out of range (1..{len(column_profile_list)})"
+            )
+        profile = column_profile_list[column_id - 1]
+    else:
+        raise TypeError(f"column_id must be str or int, got {type(column_id).__name__}")
+
+    profile.user_selected_type = NUMBER_TO_TYPE[type_id]
+    return profile

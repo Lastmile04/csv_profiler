@@ -28,12 +28,14 @@ class DataType(StrEnum):
     BOOLEAN = "boolean"
     CATEGORICAL = "categorical"
     IGNORE = "ignore"
+    MIXED = "mixed"
 
 
 @dataclass
 class ColumnProfile:
     name: str = ""
     inferred_type: DataType = DataType.IGNORE
+    user_selected_type: DataType = DataType.IGNORE
     missing: str = ""
     possible_id: bool = False
-    null_non_count: int = 0
+    non_null_count: int = 0
