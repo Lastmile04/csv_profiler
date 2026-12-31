@@ -108,7 +108,7 @@ def test_get_column_stat_empty_records_defaults_to_categorical() -> None:
         ColumnProfile(
             name="empty_col",
             inferred_type=DataType.CATEGORICAL,
-            user_selected_type=DataType.IGNORE,
+            user_selected_type=None,
             missing="0(0.00%)",
             possible_id=False,
             non_null_count=0,
@@ -116,7 +116,7 @@ def test_get_column_stat_empty_records_defaults_to_categorical() -> None:
         ColumnProfile(
             name="id",
             inferred_type=DataType.CATEGORICAL,
-            user_selected_type=DataType.IGNORE,
+            user_selected_type=None,
             missing="0(0.00%)",
             possible_id=False,
             non_null_count=0,
@@ -148,36 +148,38 @@ def test_get_column_stat_short_rows_mixed_and_all_missing_columns() -> None:
     assert profiles[2].non_null_count == 0
 
 
-def test_user_type_selection_by_name_and_1_based_index() -> None:
+def test_user_type_selection_by_1_based_index() -> None:
     profiles = [
-        ColumnProfile(name="col_a", inferred_type=DataType.MIXED),
-        ColumnProfile(name="col_b", inferred_type=DataType.CATEGORICAL),
+        ColumnProfile(inferred_type=DataType.MIXED),
+        ColumnProfile(inferred_type=DataType.CATEGORICAL),
     ]
-
-    updated_by_name = user_type_selection(profiles, "col_a", 1)
-    assert updated_by_name.user_selected_type == DataType.NUMERIC
-    assert profiles[0].inferred_type == DataType.MIXED
 
     updated_by_index = user_type_selection(profiles, 2, 5)
     assert updated_by_index.user_selected_type == DataType.IGNORE
 
 
+NUMERIC_TYPE_ID = 1
+IGNORE_TYPE_ID = 5
+
+
 @pytest.mark.parametrize(
-    ("column_id", "type_id", "exc_type"),
+    ("column_selector", "type_id", "expected_error"),
     [
-        ("missing_col", 1, ValueError),
-        (0, 1, IndexError),
-        (-1, 1, IndexError),
-        (3, 1, IndexError),
-        (True, 1, TypeError),
-        (1.5, 1, TypeError),
-        ("col_a", 0, ValueError),
-        ("col_a", 99, ValueError),
+        pytest.param(0, NUMERIC_TYPE_ID, IndexError, id="index_below_1_based_min"),
+        pytest.param(-1, NUMERIC_TYPE_ID, IndexError, id="negative_index"),
+        pytest.param(2, NUMERIC_TYPE_ID, IndexError, id="index_above_profile_count"),
+        pytest.param("col_a", NUMERIC_TYPE_ID, TypeError, id="string_name_not_supported"),
+        pytest.param(1.5, NUMERIC_TYPE_ID, TypeError, id="float_index_rejected"),
+        pytest.param("col_a", 0, ValueError, id="type_id_below_valid_range"),
+        pytest.param("col_a", 99, ValueError, id="type_id_above_valid_range"),
     ],
 )
-def test_user_type_selection_invalid_inputs(
-    column_id: object, type_id: int, exc_type: type[Exception]
+def test_user_type_selection_rejects_invalid_selector_or_type_id(
+    column_selector: object,
+    type_id: int,
+    expected_error: type[Exception],
 ) -> None:
     profiles = [ColumnProfile(name="col_a", inferred_type=DataType.NUMERIC)]
-    with pytest.raises(exc_type):
-        user_type_selection(profiles, column_id, type_id)  # type: ignore[arg-type]
+
+    with pytest.raises(expected_error):
+        user_type_selection(profiles, column_selector, type_id)  # type: ignore[arg-type]

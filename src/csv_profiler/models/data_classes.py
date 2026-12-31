@@ -35,7 +35,7 @@ class DataType(StrEnum):
 class ColumnProfile:
     name: str = ""
     inferred_type: DataType = DataType.IGNORE
-    user_selected_type: DataType = DataType.IGNORE
+    user_selected_type: DataType | None = None
     missing: str = ""
     possible_id: bool = False
     non_null_count: int = 0
