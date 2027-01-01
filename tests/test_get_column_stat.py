@@ -168,7 +168,9 @@ IGNORE_TYPE_ID = 5
         pytest.param(0, NUMERIC_TYPE_ID, IndexError, id="index_below_1_based_min"),
         pytest.param(-1, NUMERIC_TYPE_ID, IndexError, id="negative_index"),
         pytest.param(2, NUMERIC_TYPE_ID, IndexError, id="index_above_profile_count"),
-        pytest.param("col_a", NUMERIC_TYPE_ID, TypeError, id="string_name_not_supported"),
+        pytest.param(
+            "col_a", NUMERIC_TYPE_ID, TypeError, id="string_name_not_supported"
+        ),
         pytest.param(1.5, NUMERIC_TYPE_ID, TypeError, id="float_index_rejected"),
         pytest.param("col_a", 0, ValueError, id="type_id_below_valid_range"),
         pytest.param("col_a", 99, ValueError, id="type_id_above_valid_range"),

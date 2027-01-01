@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import date
 from enum import StrEnum
 
 
@@ -39,3 +40,33 @@ class ColumnProfile:
     missing: str = ""
     possible_id: bool = False
     non_null_count: int = 0
+
+
+@dataclass(frozen=True)
+class NumericHeaderSummary:
+    valid_N: int = 0
+    missing: str = "0(0.00)"
+    mean: float = 0
+    median: float = 0
+
+
+@dataclass(frozen=True)
+class NonNumericHeaderSummary:
+    valid_N: int = 0
+    missing: str = "0(0.00)"
+    unique: int = 0
+    most_frequent: str = ""
+    earliest: date | None = None
+    latest: date | None = None
+
+
+@dataclass(frozen=True)
+class HeaderAnalysis:
+    count: int = 0
+    mean: float = 0
+    median: float = 0
+    mode: str | int = "No repeated mode"
+    minimum: int = 0
+    maximum: int = 0
+    range: int = 0
+    sum: int = 0
