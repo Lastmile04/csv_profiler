@@ -2,11 +2,11 @@ from pathlib import Path
 
 import pytest
 
+from csv_profiler.core import load_csv as load_csv_module
 from csv_profiler.core.load_csv import load_csv
 from csv_profiler.models.data_classes import ParsedCsv
 
 
-# tests what happens if you pass no csv file
 def test_load_csv_missing_file(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         load_csv(tmp_path / "missing.csv")
@@ -44,6 +44,17 @@ def test_load_csv_rejects_invalid_inputs(
     csv_file.write_text(sample_csv, encoding="utf-8", newline="")
 
     with pytest.raises(ValueError):
+        load_csv(csv_file)
+
+
+def test_load_csv_rejects_rows_above_max_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(load_csv_module, "MAX_ROWS", 2)
+    csv_file = tmp_path / "too_many_rows.csv"
+    csv_file.write_text("id\n1\n2\n3\n", encoding="utf-8", newline="")
+
+    with pytest.raises(ValueError, match="row limit"):
         load_csv(csv_file)
 
 
@@ -135,3 +146,4 @@ def test_load_csv_contract_preserves_structure(
 
     result = load_csv(csv_file)
     assert result.parsed == expected_output
+    assert result.delimiter == ","

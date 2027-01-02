@@ -8,7 +8,6 @@ from csv_profiler.core.profile_csv import get_dataset_stats
 from csv_profiler.models.data_classes import DatasetStat, ParsedCsv
 
 
-# Frozen instance test
 def test_dataset_stat_is_frozen() -> None:
     stat = DatasetStat(columns=2, rows=5, missing="1(10.00%)", malformed_row_count=0)
 
@@ -16,7 +15,6 @@ def test_dataset_stat_is_frozen() -> None:
         stat.rows = 10  # type: ignore[misc]
 
 
-# Expected instance test
 def test_dataset_stat_from_profiler_matches_expected_type() -> None:
     parsed = ParsedCsv(
         headers=["id", "name", "email"],
@@ -37,7 +35,6 @@ def test_dataset_stat_from_profiler_matches_expected_type() -> None:
 SAMPLE_CSV = Path(__file__).resolve().parent / "fixtures" / "sample.csv"
 
 
-# sample csv test
 @pytest.mark.skipif(not SAMPLE_CSV.exists(), reason="Local sample CSV not present")
 def test_dataset_stat_customers_sample() -> None:
     loaded = load_csv(SAMPLE_CSV)
@@ -76,7 +73,6 @@ STRUCTURAL_DISTINCTION_CASES = [
 ]
 
 
-# parametrized test for different structural cases
 @pytest.mark.parametrize(("parsed", "expected"), STRUCTURAL_DISTINCTION_CASES)
 def test_dataset_stat_structural_vs_missing_distinction(
     parsed: ParsedCsv, expected: DatasetStat
@@ -84,7 +80,6 @@ def test_dataset_stat_structural_vs_missing_distinction(
     assert get_dataset_stats(parsed) == expected
 
 
-# parametrized test for missing parsed values
 @pytest.mark.parametrize(
     "parsed",
     [
@@ -97,7 +92,6 @@ def test_get_dataset_stats_rejects_empty_headers_or_records(parsed: ParsedCsv) -
         get_dataset_stats(parsed)
 
 
-# malformed row count test
 def test_dataset_stat_tracks_malformed_row_count() -> None:
     parsed = ParsedCsv(
         headers=["id", "name"],

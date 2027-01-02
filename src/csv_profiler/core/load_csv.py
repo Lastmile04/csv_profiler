@@ -1,9 +1,12 @@
-# src/csv_profiler/core/load_csv
+from __future__ import annotations
+
 import csv
 from pathlib import Path
 
 from csv_profiler.detection.delimiter import detect_delimiter, is_empty_row
 from csv_profiler.models.data_classes import CsvLoadResult, ParsedCsv
+
+MAX_ROWS = 100_000
 
 
 def load_csv(path: Path | str, delimiter: str | None = None) -> CsvLoadResult:
@@ -25,10 +28,19 @@ def load_csv(path: Path | str, delimiter: str | None = None) -> CsvLoadResult:
                 f"CSV file is empty or contains only blank lines: {file_path}"
             )
 
-        records = [row for row in reader if not is_empty_row(row)]
+        records: list[list[str]] = []
+        for row in reader:
+            if is_empty_row(row):
+                continue
+            records.append(row)
+            if len(records) > MAX_ROWS:
+                raise ValueError(
+                    f"Dataset exceeds v1 row limit ({MAX_ROWS} rows): {file_path}"
+                )
 
     return CsvLoadResult(
-        parsed=ParsedCsv(headers=headers, records=records), delimiter=resolved_delimiter
+        parsed=ParsedCsv(headers=headers, records=records),
+        delimiter=resolved_delimiter,
     )
 
 

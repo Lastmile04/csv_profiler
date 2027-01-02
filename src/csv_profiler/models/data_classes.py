@@ -45,7 +45,7 @@ class ColumnProfile:
 @dataclass(frozen=True)
 class NumericHeaderSummary:
     valid_N: int = 0
-    missing: str = "0(0.00)"
+    missing: str = "0(0.00%)"
     mean: float = 0
     median: float = 0
 
@@ -53,7 +53,7 @@ class NumericHeaderSummary:
 @dataclass(frozen=True)
 class NonNumericHeaderSummary:
     valid_N: int = 0
-    missing: str = "0(0.00)"
+    missing: str = "0(0.00%)"
     unique: int = 0
     most_frequent: str = ""
     earliest: date | None = None
@@ -65,8 +65,8 @@ class HeaderAnalysis:
     count: int = 0
     mean: float = 0
     median: float = 0
-    mode: str | int = "No repeated mode"
-    minimum: int = 0
-    maximum: int = 0
-    range: int = 0
-    sum: int = 0
+    mode: str | int | float = "No repeated mode"
+    minimum: int | float = 0
+    maximum: int | float = 0
+    h_range: int | float = 0
+    h_sum: int | float = 0

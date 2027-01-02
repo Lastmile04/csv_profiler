@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import math
 import re
 from datetime import date
@@ -46,7 +48,7 @@ def infer_column_type(values: list[str]) -> DataType:
 
     seen = {_classify_value(v) for v in non_empty}
     if len(seen) == 1:
-        return next(iter(seen))  # retrives the first element of the set
+        return next(iter(seen))
     return DataType.MIXED
 
 
@@ -91,11 +93,7 @@ def is_possible_id(name: str, values: list[str]) -> bool:
 
 
 def get_column_values(idx: int, records: list[list[str]]) -> list[str]:
-    values: list[str] = []
-    for record in records:
-        raw = record[idx] if idx < len(record) else ""
-        values.append(str(raw))
-    return values
+    return [str(record[idx]) if idx < len(record) else "" for record in records]
 
 
 def filter_missing_values(values: list[str]) -> list[str]:
@@ -109,17 +107,17 @@ def get_column_stat(parsed_csv: ParsedCsv) -> list[ColumnProfile]:
     results: list[ColumnProfile] = []
 
     for col_idx, name in enumerate(headers):
+        values = get_column_values(col_idx, records)
+        cleaned_values: list[str] = []
         missing_count = 0
-        values: list[str] = get_column_values(col_idx, records)
-        non_null_count = 0
 
         for val in values:
             if is_missing(val):
                 missing_count += 1
-                continue
-            non_null_count += 1
+            else:
+                cleaned_values.append(val)
 
-        cleaned_values = filter_missing_values(values)
+        non_null_count = len(cleaned_values)
         inferred = infer_column_type(cleaned_values)
         missing_pct = (missing_count / row_count * 100) if row_count else 0.0
 
@@ -148,13 +146,12 @@ def user_type_selection(
     column_id: int,
     type_id: int,
 ) -> ColumnProfile:
+    if isinstance(column_id, bool) or not isinstance(column_id, int):
+        raise TypeError(f"column_id must be int, got {type(column_id).__name__}")
+
     if type_id not in NUMBER_TO_TYPE:
         valid = ", ".join(f"{k}={v.value}" for k, v in NUMBER_TO_TYPE.items())
         raise ValueError(f"Invalid type_id {type_id!r}. Expected one of: {valid}")
-
-    profile: ColumnProfile
-    if not isinstance(column_id, int):
-        raise TypeError(f"column_id must be str or int, got {type(column_id).__name__}")
 
     if column_id < 1 or column_id > len(column_profile_list):
         raise IndexError(

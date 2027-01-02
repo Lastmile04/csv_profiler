@@ -1,96 +1,47 @@
-import math
+from __future__ import annotations
 
-from csv_profiler.core.profile_column import filter_missing_values, get_column_values
-from csv_profiler.core.stats import (
-    get_date_stats,
-    get_mean,
-    get_median,
-    get_non_numeric_stats,
-)
-from csv_profiler.models.data_classes import (
-    ColumnProfile,
-    DataType,
-    NonNumericHeaderSummary,
-    NumericHeaderSummary,
-)
+from collections import Counter
+
+from csv_profiler.core.profile_column import coerce_numeric, filter_missing_values
+from csv_profiler.core.stats import get_mean, get_median
+from csv_profiler.models.data_classes import ColumnProfile, HeaderAnalysis
 
 
-def _parse_valid_floats(values: list[str]) -> list[float]:
-    valid_floats: list[float] = []
-    for v in values:
-        try:
-            num = float(v)
-            # Exclude NaN and infinities so they don't break mean/median math
-            if math.isfinite(num):
-                valid_floats.append(num)
-        except (ValueError, TypeError):
-            continue
-
-    if not valid_floats:
-        raise ValueError("No valid float values remaining after filtering")
-
-    return valid_floats
+def _numeric_mode(values: list[float]) -> str | int | float:
+    counts = Counter(values)
+    top_count = max(counts.values())
+    modes = [val for val, cnt in counts.items() if cnt == top_count]
+    if len(modes) != 1 or top_count < 2:
+        return "No repeated mode"
+    mode_val = modes[0]
+    return int(mode_val) if mode_val.is_integer() else mode_val
 
 
-def get_numeric_summary(
-    profile: ColumnProfile, values: list[str]
-) -> NumericHeaderSummary:
-    numeric_values = _parse_valid_floats(values)
-
-    return NumericHeaderSummary(
-        valid_N=profile.non_null_count,
-        missing=profile.missing,
-        mean=get_mean(numeric_values),
-        median=get_median(numeric_values),
-    )
-
-
-def _effective_type(profile: ColumnProfile) -> DataType:
-    if profile.user_selected_type not in (None, DataType.IGNORE):
-        return profile.user_selected_type
-    return profile.inferred_type
-
-
-def get_non_numeric_summary(
+def get_header_analysis(
     profile: ColumnProfile,
     values: list[str],
-) -> NonNumericHeaderSummary:
+) -> HeaderAnalysis:
+    cleaned = filter_missing_values(values)
+    numeric_values, invalid = coerce_numeric(cleaned)
 
-    if _effective_type(profile) is DataType.DATE:
-        earliest, latest = get_date_stats(values)
-        return NonNumericHeaderSummary(
-            valid_N=profile.non_null_count,
-            missing=profile.missing,
-            earliest=earliest,
-            latest=latest,
-        )
-    else:
-        unique, most_frequent = get_non_numeric_stats(values)
-        return NonNumericHeaderSummary(
-            valid_N=profile.non_null_count,
-            missing=profile.missing,
-            unique=unique,
-            most_frequent=most_frequent,
+    if not numeric_values:
+        raise ValueError(
+            f"No valid numeric values found for column {profile.name!r} "
+            f"(invalid={invalid})."
         )
 
+    minimum = min(numeric_values)
+    maximum = max(numeric_values)
+    total = sum(numeric_values)
+    span = maximum - minimum
 
-def get_header_summary(
-    user_header_idx: int,
-    profile_list: list[ColumnProfile],
-    records: list[list[str]],
-) -> NumericHeaderSummary | NonNumericHeaderSummary:
-    if user_header_idx < 1 or user_header_idx > len(profile_list):
-        raise IndexError(
-            f"Column index {user_header_idx} out of range (1..{len(profile_list)})"
-        )
-
-    header_idx = user_header_idx - 1
-    header_profile = profile_list[header_idx]
-
-    raw_header_values = get_column_values(header_idx, records)
-    filtered_values = filter_missing_values(raw_header_values)
-
-    if _effective_type(header_profile) is DataType.NUMERIC:
-        return get_numeric_summary(header_profile, filtered_values)
-
-    return get_non_numeric_summary(header_profile, filtered_values)
+    return HeaderAnalysis(
+        count=len(numeric_values),
+        mean=get_mean(numeric_values),
+        median=get_median(numeric_values),
+        mode=_numeric_mode(numeric_values),
+        minimum=int(minimum) if minimum.is_integer() else minimum,
+        maximum=int(maximum) if maximum.is_integer() else maximum,
+        h_range=int(span) if span.is_integer() else span,
+        h_sum=int(total) if total.is_integer() else total,
+    )
